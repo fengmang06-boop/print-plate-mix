@@ -18,11 +18,27 @@
 .buy a.free,.buy a.free:visited{color:var(--ink);background:var(--pale);border:1px solid var(--ink)}
 .buy{justify-content:flex-start}.samplelink{display:inline-block;margin-top:12px;font-size:16px;font-weight:600}
 @media(max-width:520px){.quickwrap{margin-top:28px}.green .fields{grid-template-columns:1fr}.green .blankspace{display:none}.orange .fields{grid-template-columns:minmax(0,1fr) 88px}.quickbox form button{width:100%}.answer{padding:16px 16px 6px}.quickwrap .order{padding:18px}}
-</style></head><body class="green"><main><article class="quickwrap"><section class="quickbox" id="calculator"><div class="eyebrow">Free calculator · Local only</div>
+#pricePanel[hidden]{display:none}#pricePanel{padding:0;margin:0}#pricePanel .fields{grid-template-columns:repeat(3,minmax(0,1fr))}#pricePanel .fields label{min-width:0}@media(max-width:630px){#pricePanel .fields{grid-template-columns:1fr}}</style></head><body class="green"><main><article class="quickwrap"><section class="quickbox" id="calculator"><div class="eyebrow">Free calculator · Local only</div>
 <h1>Which plate mix costs less?</h1><p>Enter two repeatable layouts for the same part. Use the full cost of each successful plate in USD, including any waste and expected retries. No extra pieces allowed.</p>
 <noscript>Enable JavaScript to use the calculator.</noscript><form onsubmit="return false" id="quick"  autocomplete="off" novalidate>
 <div class="fields"><label>Parts ordered<input name="order" inputmode="numeric" value="14" autocomplete="off" maxlength="20"></label><span class="blankspace"></span><label>A · parts per plate<input name="unitsA" inputmode="numeric" value="4" autocomplete="off" maxlength="20"></label><label>A · cost per plate ($)<input name="costA" inputmode="decimal" value="5.50" autocomplete="off" maxlength="20"></label><label>B · parts per plate<input name="unitsB" inputmode="numeric" value="6" autocomplete="off" maxlength="20"></label><label>B · cost per plate ($)<input name="costB" inputmode="decimal" value="7.80" autocomplete="off" maxlength="20"></label></div><button type="submit" disabled>Find cheapest mix</button></form>
 <div class="answer" role="status"><strong id="calculated">Try the example or enter your own figures</strong><p id="meaning">Numbers stay in this browser. Use a decimal point without thousands separators.</p></div>
+<section id="pricePanel" hidden>
+<h2>What unit price covers this order?</h2>
+<p id="priceBase"></p>
+<p>The starting figures are examples. Enter your own costs and rates. Include packing, setup and any fixed fee once. Leave out anything already included in your plate costs.</p>
+<form id="priceCheck" autocomplete="off" novalidate onsubmit="return false">
+<div class="fields">
+<label>Extra cost per order ($)<input name="overhead" inputmode="decimal" value="4.00" maxlength="16"></label>
+<label>Fee on sales (%)<input name="fee" inputmode="decimal" value="9" maxlength="8"></label>
+<label>Target margin (%)<input name="margin" inputmode="decimal" value="30" maxlength="8"></label>
+</div>
+<button type="submit" disabled>Calculate unit price</button>
+</form>
+<div class="answer" role="status"><strong id="priceResult">Ready to estimate</strong><p id="priceNote">The target margin is a share of the selling price after costs and fees. This example excludes tax.</p></div>
+</section>
+<h2>See a customer quote</h2>
+<p><a href="https://github.com/fengmang06-boop/print-plate-mix#customer-quote">View four quantity breaks from the $7 offline tool</a>. That separate example uses three layouts, labor, machine time, materials and failed prints. Its 14-piece total is $59.22. Your figures above stay in this browser.</p>
 <h2>Check the example</h2><p>An order of 14 uses two four-part plates at $5.50 and one six-part plate at $7.80. Total cost is $18.80. Change the order to 15 and there is no exact match with these two layouts. Compare 14 with 16 ($21.10) only if the buyer can change the quantity.</p><h2>Use the cost of the entire plate</h2><p>Include purge material, machine time and changeover labor. For an all-or-nothing plate that costs $4.50 per attempt and fails 10% of the time, divide by 0.90 to get $5.00 per successful plate. This assumes independent attempts at the same cost. Do not count waste twice.</p></section><p>For multi-layout quotes and slicer imports, see the optional <a href="https://offline-tools.comet-mink-8698.chatgpt.site/spooltiers?utm_source=github">SpoolTiers desktop tool ($7 USD)</a>. This free file works offline.</p></article></main><script>// Pure calculations. Values typed in the form never leave the browser.
 const QuickCalc=(()=>{
  function scaled(input,digits,ceiling){
@@ -112,4 +128,79 @@ if(typeof document!=='undefined'){
   form.addEventListener('input',()=>{result.textContent='Ready to calculate';note.textContent='Run again to update the result.'})
  }
 }
+
+;
+// Cents and hundredths of one percentage point. Round the unit price up
+// before multiplying. No order or personal details leave the page.
+function estimatePrice(plan,extra,fee,margin){
+ if(!plan||!Number.isSafeInteger(plan.order)||plan.order<1||plan.order>10000||
+    !Number.isSafeInteger(plan.total)||plan.total<=0||plan.total>1000000000000)throw Error('plan')
+ function amount(value,max){
+  const s=String(value).trim()
+  if(!/^\d{1,7}(?:\.\d{1,2})?$/.test(s))throw Error('number')
+  const [whole,fract='']=s.split('.')
+  const n=BigInt(whole+fract.padEnd(2,'0'))
+  if(n>max)throw Error('number')
+  return n
+ }
+ const cost=BigInt(plan.total)+amount(extra,100000000n)
+ const feeRate=amount(fee,9999n),marginRate=amount(margin,9999n)
+ if(feeRate+marginRate>=10000n)throw Error('rate')
+ const count=BigInt(plan.order)
+ const ceiling=(n,d)=>(n+d-1n)/d
+ const unit=ceiling(cost*10000n,(10000n-feeRate-marginRate)*count)
+ const breakEven=ceiling(cost*10000n,(10000n-feeRate)*count)
+ const gross=unit*count
+ const feeCents=(gross*feeRate+5000n)/10000n
+ return {cost,unit,gross,feeCents,breakEven,profit:gross-cost-feeCents}
+}
+if(typeof module!=='undefined')module.exports={estimatePrice}
+if(typeof document!=='undefined'){
+ const quick=document.querySelector('#quick'),box=document.querySelector('#pricePanel'),pricing=document.querySelector('#priceCheck')
+ if(quick&&box&&pricing){
+  const control=(form,id)=>form.elements.namedItem(id).value
+  const cash=n=>'$'+(n/100n).toString()+'.'+String(n%100n).padStart(2,'0')
+  const title=document.querySelector('#priceResult'),note=document.querySelector('#priceNote'),base=document.querySelector('#priceBase')
+  function plan(){
+   return QuickCalc.mix(...['order','unitsA','costA','unitsB','costB'].map(id=>control(quick,id)))
+  }
+  function blank(){
+   title.textContent='Ready to estimate'
+   note.textContent='Margin is a share of the selling price after costs and fees. Tax is excluded.'
+  }
+  function hide(){
+   box.hidden=true
+   base.textContent=''
+   blank()
+  }
+  quick.addEventListener('input',hide)
+  quick.addEventListener('submit',()=>{
+   hide()
+   try{
+    const r=plan()
+    if(!r)return
+    base.textContent='Using '+cash(BigInt(r.total))+' in plate costs for '+r.order+' parts.'
+    box.hidden=false
+   }catch{hide()}
+  })
+  pricing.addEventListener('input',blank)
+  pricing.addEventListener('submit',e=>{
+   e.preventDefault()
+   if(box.hidden)return
+   try{
+    const r=plan()
+    if(!r){hide();return}
+    const x=estimatePrice(r,...['overhead','fee','margin'].map(id=>control(pricing,id)))
+    title.textContent=cash(x.unit)+' each · '+cash(x.gross)+' for '+r.order
+    note.textContent='Estimated cost '+cash(x.cost)+', fee '+cash(x.feeCents)+', profit '+cash(x.profit)+'. Break-even price '+cash(x.breakEven)+' each. The unit price rounds up to a cent. The fee rounds once per order. Tax excluded.'
+   }catch(error){
+    title.textContent='Check your rates and costs'
+    note.textContent=error.message==='rate'?'The fee and target margin must add up to less than 100%.':
+     'Enter an extra cost of $0 to $1,000,000. Rates must be between 0 and 99.99%. Use at most two decimal places without commas or symbols.'
+   }
+  })
+  pricing.querySelector('button').disabled=false
+ }
+}
+
 </script></body></html>

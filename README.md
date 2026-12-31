@@ -2,9 +2,39 @@
 
 ## Try it without Python
 
-[Open the free calculator](https://offline-tools.comet-mink-8698.chatgpt.site/spooltiers/calculator?utm_source=github) or download [SpoolTiers-Free.html](SpoolTiers-Free.html) using **Download raw file** and open it locally in a modern browser. Enter the full cost and output of each of two repeatable plate layouts. Compare 14 pieces ($18.80) with 15 (no exact mix). This is production cost before markup. Use the Python script below for more layouts.
+[Open the free calculator](https://offline-tools.comet-mink-8698.chatgpt.site/spooltiers/calculator?utm_source=github) or download [SpoolTiers-Free.html](SpoolTiers-Free.html) using **Download raw file** and open it locally in a modern browser. Enter the full cost and output of each of two repeatable plate layouts. Compare 14 pieces ($18.80) with 15 (no exact mix). The first result is production cost. For an exact mix, enter your order costs and rates to check the selling price. Use the Python script below for more layouts.
 
 I maintain the calculator and the optional paid SpoolTiers desktop tool. Neither a payment nor an account is required for these examples. Your numbers stay on your device. The hosted page counts visits and button actions. The downloaded HTML runs offline.
+
+## Check a price before quoting
+
+Start with the 14-piece example in the [free calculator](https://offline-tools.comet-mink-8698.chatgpt.site/spooltiers/calculator?utm_source=github). Choose **Find cheapest mix**, then **Calculate unit price**. The optional price check only appears when the two layouts can fill your order exactly.
+
+Two four-part plates at $5.50 and one six-part plate at $7.80 cost $18.80. With another $4 for packing and setup, the order costs $22.80. A 9% fee and a 30% target margin leave 61% of revenue to cover that cost. They are example rates. Use your own rates and include each cost once.
+
+| Step | Result |
+|---|---:|
+| Break-even unit price, rounded up | $1.79 |
+| Unit price for the target margin, rounded up | $2.67 |
+| 14 × $2.67 | $37.38 |
+| Fee rounded once per order | $3.36 |
+| Estimated profit before tax | $11.22 |
+
+An extra cent matters. At $2.66 each the total would be $37.24. Allowing 61% for costs gives only $22.7164, below $22.80. The calculator uses the fee percentage before rounding to find the unit price. It rounds the fee to the nearest cent on the order for the displayed profit. Your marketplace may round differently. Taxes, minimum fees and tiered rates are outside this example.
+
+## Customer quote
+
+[Download the demo quote](Demo-quote.html) with **Download raw file**, then open it locally. This example comes from the optional $7 desktop tool using fictional two-tone key tags. It shows what a buyer sees without disclosing the seller's cost breakdown. Each quantity is a separate choice.
+
+| Parts | Unit price | Total before tax |
+|---:|---:|---:|
+| 14 | $4.23 | $59.22 |
+| 15 | $4.32 | $64.80 |
+| 18 | $3.96 | $71.28 |
+| 28 | $3.77 | $105.56 |
+
+Why can this quote fill 15 pieces? The desktop example also has a one-part plate. Its 14-piece cost is about $36.10 after materials, machine time, labor, expected retries and order costs. The free example starts with two different plate costs and a $4 allowance. To check the pricing math alone, enter $17.30 instead of $4 so the estimated order cost is $36.10. With the same 9% fee and 30% margin you get $4.23 per part, or $59.22 total.
+
 
 ## Run the script
 
