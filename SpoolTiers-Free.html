@@ -23,7 +23,7 @@
 <noscript>Enable JavaScript to use the calculator.</noscript><form onsubmit="return false" id="quick"  autocomplete="off" novalidate>
 <div class="fields"><label>Parts ordered<input name="order" inputmode="numeric" value="14" autocomplete="off" maxlength="20"></label><span class="blankspace"></span><label>A · parts per plate<input name="unitsA" inputmode="numeric" value="4" autocomplete="off" maxlength="20"></label><label>A · cost per plate ($)<input name="costA" inputmode="decimal" value="5.50" autocomplete="off" maxlength="20"></label><label>B · parts per plate<input name="unitsB" inputmode="numeric" value="6" autocomplete="off" maxlength="20"></label><label>B · cost per plate ($)<input name="costB" inputmode="decimal" value="7.80" autocomplete="off" maxlength="20"></label></div><button type="submit" disabled>Find cheapest mix</button></form>
 <div class="answer" role="status"><strong id="calculated">Try the example or enter your own figures</strong><p id="meaning">Numbers stay in this browser. Use a decimal point without thousands separators.</p></div>
-<h2>Check the example</h2><p>An order of 14 uses two four-part plates at $5.50 and one six-part plate at $7.80. Total cost is $18.80. Change the order to 15 and there is no exact match with these two layouts.</p><h2>Use the cost of the entire plate</h2><p>Include purge material, machine time and changeover labor. For an all-or-nothing plate that costs $4.50 per attempt and fails 10% of the time, divide by 0.90 to get $5.00 per successful plate. This assumes independent attempts at the same cost. Do not count waste twice.</p></section><p>For multi-layout quotes and slicer imports, see the optional <a href="https://offline-tools.comet-mink-8698.chatgpt.site/spooltiers?utm_source=github">SpoolTiers desktop tool ($7 USD)</a>. This free file works offline.</p></article></main><script>// Pure calculations. Values typed in the form never leave the browser.
+<h2>Check the example</h2><p>An order of 14 uses two four-part plates at $5.50 and one six-part plate at $7.80. Total cost is $18.80. Change the order to 15 and there is no exact match with these two layouts. Compare 14 with 16 ($21.10) only if the buyer can change the quantity.</p><h2>Use the cost of the entire plate</h2><p>Include purge material, machine time and changeover labor. For an all-or-nothing plate that costs $4.50 per attempt and fails 10% of the time, divide by 0.90 to get $5.00 per successful plate. This assumes independent attempts at the same cost. Do not count waste twice.</p></section><p>For multi-layout quotes and slicer imports, see the optional <a href="https://offline-tools.comet-mink-8698.chatgpt.site/spooltiers?utm_source=github">SpoolTiers desktop tool ($7 USD)</a>. This free file works offline.</p></article></main><script>// Pure calculations. Values typed in the form never leave the browser.
 const QuickCalc=(()=>{
  function scaled(input,digits,ceiling){
   const s=String(input).trim()
@@ -49,19 +49,30 @@ const QuickCalc=(()=>{
   const left=distance(a,u),right=distance(b,v)
   return {a:km(left),b:km(right),amount:km(left>=right?left-right:right-left),longer:left===right?'':left>right?'A':'B'}
  }
- function mix(q,a,x,b,y){
+ function plateOptions(q,a,x,b,y){
   const order=scaled(q,0,10000),size=[a,b].map(n=>scaled(n,0,1000)),c=[x,y].map(n=>scaled(n,2,100000000))
   if(!order||size.includes(0)||c.includes(0))throw Error('number')
-  let best=null
-  for(let i=0;i*size[0]<=order;i++){
-   const rest=order-i*size[0]
-   if(rest%size[1])continue
-   const j=rest/size[1],total=i*c[0]+j*c[1]
-   if(!best||total<best.total||total===best.total&&i+j<best.jobs)best={i,j,total,jobs:i+j,order}
+  let best=null,below=null,above=null
+  function cheaper(r,old){
+   return !old||r.total<old.total||(r.total===old.total&&r.jobs<old.jobs)
   }
-  return best
+  // For each A count only the B counts immediately around the target can win.
+  for(let i=0;i<=Math.ceil(order/size[0]);i++){
+   const rest=order-i*size[0]
+   const j0=Math.max(0,Math.floor(rest/size[1]))
+   for(let j=j0;j<=j0+1;j++){
+    const n=i*size[0]+j*size[1]
+    if(n<1||n>10000)continue
+    const r={i,j,total:i*c[0]+j*c[1],jobs:i+j,order:n}
+    if(n===order&&cheaper(r,best))best=r
+    if(n<order&&(!below||n>below.order||(n===below.order&&cheaper(r,below))))below=r
+    if(n>order&&(!above||n<above.order||(n===above.order&&cheaper(r,above))))above=r
+   }
+  }
+  return {best,alternatives:best?[]:[below,above].filter(Boolean)}
  }
- return {gap,mix}
+ function mix(...args){return plateOptions(...args).best}
+ return {gap,mix,plateOptions}
 })()
 if(typeof module!=='undefined')module.exports=QuickCalc
 if(typeof document!=='undefined'){
@@ -80,9 +91,11 @@ if(typeof document!=='undefined'){
      note.textContent='A = '+r.a+' km. B = '+r.b+' km. '+(r.longer?'Compare calendar boundaries, sport filters and duplicates before changing a record.':'Equal totals can still hide missing or duplicate activities.')
      valid=true
     }else{
-     const r=QuickCalc.mix(read('order'),read('unitsA'),read('costA'),read('unitsB'),read('costB'))
+     const {best:r,alternatives}=QuickCalc.plateOptions(read('order'),read('unitsA'),read('costA'),read('unitsB'),read('costB'))
      result.textContent=r?money(r.total)+' for '+r.order+' parts':'No exact combination'
-     note.textContent=r?r.i+' × A + '+r.j+' × B · '+r.jobs+' plates. Average cost per part ≈ '+money(Math.round(r.total/r.order))+'. Add order-level costs, fees and profit before quoting.':'Try a different order quantity or a layout with one part. Extra pieces are excluded.'
+     note.textContent=r?r.i+' × A + '+r.j+' × B · '+r.jobs+' plates. Average cost per part ≈ '+money(Math.round(r.total/r.order))+'. Add order-level costs, fees and profit before quoting.':
+      'To make exactly '+Number(read('order'))+', try replacing one layout with a single part and its cost. If the buyer agrees to a different quantity, compare these production costs. '+
+      alternatives.map(t=>t.order+' parts ('+t.i+' × A + '+t.j+' × B) cost '+money(t.total)+'.').join(' ')
      valid=!!r
     }
    }catch{

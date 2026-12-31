@@ -8,6 +8,26 @@ I maintain the calculator and the optional paid SpoolTiers desktop tool. Neither
 
 ## Run the script
 
+### When the customer asks for 15 pieces
+
+Run the example from the free HTML download with integer cents per plate.
+
+```sh
+python mix.py 15 4:550 6:780
+```
+
+Both layouts produce even quantities. No mix fills 15 pieces. Keep the order unchanged unless the customer approves a different quantity.
+
+| Quantity | Whole plates | Production cost |
+|---|---|---|
+| 14 | two 4-up and one 6-up | $18.80 |
+| 15 | impossible with these layouts | — |
+| 16 | one 4-up and two 6-up | $21.10 |
+
+To keep the order at 15, slice a single part and include its actual cost. Try `python mix.py 15 4:550 6:780 1:190`. The cheapest mix costs $20.70. The downloaded calculator and script show nearby feasible quantities within 1–10,000 when there is no exact solution. The script still exits with code 2 on an unfillable order and writes suggestions to stderr. Automated callers of `solve` still get `None`. All costs exclude profit and order-level fees.
+
+### When the largest plate costs more overall
+
 How do you fill an order exactly if you have one-up, four-up and six-up slices of the same part? This small Python utility minimizes total production cost using whole plates. No packages or uploads.
 
 ```sh
