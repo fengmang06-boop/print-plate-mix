@@ -4,9 +4,60 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from mix import plate_options,solve
+from mix import plate_options,solve,bounded_plan
 
 class PlateTest(unittest.TestCase):
+    def test_bounded_reference(self):
+        # Enumerate every combination in a small window, independently of the solver.
+        for a,b,c in itertools.product(range(1,6),range(1,6),range(1,4)):
+            plates=[(a,5),(b,10),(c,7)]
+            possible=[]
+            for runs in itertools.product(*(range(1+16//n) for n,_ in plates)):
+                i,j,k=runs
+                possible.append((5*i+10*j+7*k,a*i+b*j+c*k,i+j+k))
+            for order,cap in itertools.product(range(1,13),range(5)):
+                expected=min((p for p in possible if order<=p[1]<=order+cap),default=None)
+                plan=bounded_plan(order,plates,cap)
+                if expected is None:
+                    self.assertIsNone(plan)
+                else:
+                    made,total,runs=plan
+                    self.assertEqual(expected,(total,made,sum(runs)))
+                    self.assertEqual(sum(t*n for t,(n,_) in zip(runs,plates)),made)
+                    self.assertEqual(sum(t*x for t,(_,x) in zip(runs,plates)),total)
+
+    def test_spare_cost_and_ties(self):
+        plates=[(4,550),(6,780)]
+        self.assertIsNone(bounded_plan(15,plates))
+        self.assertEqual(bounded_plan(15,plates,1),(16,2110,[1,2]))
+        self.assertEqual(bounded_plan(15,plates+[(1,350)],1),(16,2110,[1,2,0]))
+        self.assertEqual(bounded_plan(15,plates+[(1,190)],1),(15,2070,[2,1,1]))
+        self.assertEqual(bounded_plan(5,[(3,150),(7,210)],1),(6,300,[2,0]))
+        self.assertEqual(bounded_plan(5,[(3,150),(7,210)],2),(7,210,[0,1]))
+        self.assertEqual(bounded_plan(4,[(2,40),(5,80)],1),(4,80,[2,0]))
+        self.assertEqual(bounded_plan(4,[(2,40),(4,80)],1),(4,80,[0,1]))
+        self.assertEqual(bounded_plan(10000,[(10001,3)],1),(10001,3,[1]))
+        for cap in (-1,True,1.2,10001):
+            with self.assertRaises(ValueError):
+                bounded_plan(15,plates,cap)
+
+    def test_spare_output(self):
+        def cli(*args):
+            return subprocess.run([sys.executable,str(Path(__file__).with_name('mix.py')),
+                                   '15','4:550','6:780',*args],capture_output=True,text=True)
+        r=cli('1:350','--max-extra','1')
+        self.assertEqual(r.returncode,0)
+        for s in ('Deliver 15 | Print 16 | Spares kept by shop: 1','141 cents',
+                  'Exact fill: 2230 cents | Savings: 120 cents','Production cost: 2110 cents'):
+            self.assertIn(s,r.stdout)
+        self.assertIn('Exact fill unavailable',cli('--max-extra','1').stdout)
+        for args in [('--max','1'),('--max-extra','0'),('--max-extra','-1'),
+                     ('--max-extra','1.5'),('--max-extra','10001')]:
+            r=cli(*args)
+            self.assertEqual((r.returncode,r.stdout),(2,''))
+            self.assertNotIn('Traceback',r.stderr)
+        self.assertIsNone(bounded_plan(5,[(7,3)],1))
+
     def test_reference(self):
         for a,b,c in itertools.product(range(1,9),range(1,9),range(1,6)):
             plates=[(a,13),(b,17),(c,8)]

@@ -56,6 +56,26 @@ Both layouts produce even quantities. No mix fills 15 pieces. Keep the order unc
 
 To keep the order at 15, slice a single part and include its actual cost. Try `python mix.py 15 4:550 6:780 1:190`. The cheapest mix costs $20.70. The downloaded calculator and script show nearby feasible quantities within 1–10,000 when there is no exact solution. The script still exits with code 2 on an unfillable order and writes suggestions to stderr. Automated callers of `solve` still get `None`. All costs exclude profit and order-level fees.
 
+### Print a spare and deliver 15
+
+What if a single plate costs $3.50 and the shop can keep at most one spare? Compare the same order twice.
+
+```sh
+python mix.py 15 4:550 6:780 1:350
+python mix.py 15 4:550 6:780 1:350 --max-extra 1
+```
+
+| Allowed spares | Whole plates | Print | Deliver | Cost |
+|---:|---|---:|---:|---:|
+| 0 | two 4-up, one 6-up, one single | 15 | 15 | $22.30 |
+| 1 | one 4-up, two 6-up | 16 | 15 | $21.10 |
+
+Keeping the spare saves **$1.20** here. Divide the full $21.10 by the **15 delivered** to get $1.41 in production cost per sold part, rounded up. For a quote, use the unrounded order cost. Adding $4 for packing and setup, with a 9% fee and 30% margin, gives ($21.10 + $4) ÷ 0.61 ÷ 15. Round up to **$2.75 per part**, or **$41.25** before tax. The buyer pays for 15. The spare has no assumed resale value.
+
+Try changing `1:350` to `1:190`. The exact mix wins at $20.70. If the job requires an exact count, omit the flag. The free HTML calculator uses exact quantities. The optional desktop tool can allow overproduction without a custom spare limit.
+
+The script accepts orders and spare limits up to 10,000 each. It checks every output from the order through the permitted maximum, including both ends. It chooses the lowest total cost, then the fewest spares, then the fewest plates. If no mix qualifies, it returns exit code 2. Python callers can use `bounded_plan(15, [(4, 550), (6, 780)], 1)` to get `(16, 2110, [1, 2])` or `None` for an impossible job. Run `python -m unittest test_mix` to check the examples and compare with exhaustive search.
+
 ### When the largest plate costs more overall
 
 How do you fill an order exactly if you have one-up, four-up and six-up slices of the same part? This small Python utility minimizes total production cost using whole plates. No packages or uploads.
@@ -66,6 +86,6 @@ python mix.py 14 1:190 4:465 6:630
 
 Here the 4-up layout costs 465 cents **per plate** and the 6-up costs 630. Two sixes plus two singles cost 1,640 cents. Two fours plus a six cost **1,560 cents**. The largest plate first leaves an expensive tail.
 
-Use positive integer cents and your own sliced layouts. Include all material once, including purge and supports. Use the same finished item across layouts. For every reachable quantity the algorithm tests each possible final plate, then reconstructs the cheapest mix. Ties favor fewer runs. No extras, geometry or multi-machine scheduling. This is production cost before fees and profit.
+Use positive integer cents and your own sliced layouts. Include all material once, including purge and supports. Use the same finished item across layouts. For every reachable quantity the algorithm tests each possible final plate, then reconstructs the cheapest mix. Ties at the same quantity favor fewer runs. Geometry and multi-machine scheduling are outside the model. This is production cost before fees and profit.
 
 I also make [SpoolTiers](https://offline-tools.comet-mink-8698.chatgpt.site/spooltiers?utm_source=github). Try 14, 15 and 18 units in its free interactive example, which uses a separate cost model. The optional $7 offline tool imports sliced 3MF and text G-code statistics, compares cost with time and exports customer quotes. The script needs no purchase.
