@@ -1,5 +1,7 @@
 # Print plate mix
 
+**Can you promise 15 parts?** In the [free calculator](https://offline-tools.comet-mink-8698.chatgpt.site/spooltiers/calculator?utm_source=github&utm_campaign=oddorder), try plates of 4 for $5.50 and 6 for $7.80. An order of 14 takes two small plates and one large plate ($18.80). Both sizes are even, so 15 is impossible with full plates. [Compare a single-part plate with keeping one spare](#print-a-spare-and-deliver-15) before quoting the customer.
+
 ## Try it without Python
 
 [Open the free calculator](https://offline-tools.comet-mink-8698.chatgpt.site/spooltiers/calculator?utm_source=github) or download [SpoolTiers-Free.html](SpoolTiers-Free.html) using **Download raw file** and open it locally in a modern browser. Enter the full cost and output of each of two repeatable plate layouts. Compare 14 pieces ($18.80) with 15 (no exact mix). The first result is production cost. For an exact mix, enter your order costs and rates to check the selling price. Use the Python script below for more layouts.
